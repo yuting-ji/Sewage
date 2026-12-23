@@ -271,7 +271,7 @@
         }
     }
 
-    function addAnalysisRow() {
+    function addAnalysisRow(shouldSave = true) {
         const container = document.getElementById("analysisContainer");
         const row = document.createElement("div");
         row.className = "dynamic-row analysis-item";
@@ -300,12 +300,13 @@
                     <option value="R-SF">R-SF</option>
                 </select>
             </div>
-            <button type="button" class="btn btn-remove" onclick="this.parentElement.remove()">- 刪除此項目</button>
+            <button type="button" class="btn btn-remove" onclick="this.parentElement.remove(); saveState();">- 刪除此項目</button>
         `;
         container.appendChild(row);
+        if (shouldSave) saveState();
     }
 
-    function addMeasurementRow() {
+    function addMeasurementRow(shouldSave = true) {
         const container = document.getElementById("measurementContainer");
         const row = document.createElement("div");
         row.className = "dynamic-row measure-item";
@@ -318,9 +319,10 @@
                 <label>數值:</label>
                 <input type="text" class="measure-custom-val" placeholder="數值與單位">
             </div>
-            <button type="button" class="btn btn-remove" onclick="this.parentElement.remove()">- 刪除此量測</button>
+            <button type="button" class="btn btn-remove" onclick="this.parentElement.remove(); saveState();">- 刪除此量測</button>
         `;
         container.appendChild(row);
+        if (shouldSave) saveState();
     }
 
     // 匯出 Word 邏輯
@@ -406,12 +408,110 @@
         document.body.removeChild(link);
     }
 
+    const STORAGE_KEY = 'antigravity_sampling_v1';
+
+    function saveState() {
+        try {
+            const analysisRows = [];
+            document.querySelectorAll('.analysis-item').forEach(item => {
+                analysisRows.push({
+                    name: item.querySelector('.item-name').value,
+                    vol: item.querySelector('.item-vol').value,
+                    qty: item.querySelector('.item-qty').value,
+                    preserve: item.querySelector('.item-preserve').value
+                });
+            });
+            const measureFixed = Array.from(document.querySelectorAll('.measure-val')).map(el => el.value);
+            const customNames = document.querySelectorAll('.measure-custom-name');
+            const customVals = document.querySelectorAll('.measure-custom-val');
+            const measureCustom = [];
+            for (let i = 0; i < customNames.length; i++) {
+                measureCustom.push({
+                    name: customNames[i].value,
+                    val: customVals[i] ? customVals[i].value : ''
+                });
+            }
+            const state = {
+                sampling_unit: document.getElementById('sampling_unit').value,
+                deliverer: document.getElementById('deliverer').value,
+                location: document.getElementById('location').value,
+                sample_date: document.getElementById('sample_date').value,
+                sample_time: document.getElementById('sample_time').value,
+                appearanceSelect: document.getElementById('appearanceSelect').value,
+                appearanceOther: document.getElementById('appearanceOther').value,
+                analysisRows,
+                measureFixed,
+                measureCustom
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return false;
+            const state = JSON.parse(raw);
+
+            ['sampling_unit', 'deliverer', 'location', 'sample_date', 'sample_time', 'appearanceSelect', 'appearanceOther'].forEach(id => {
+                if (state[id] !== undefined) {
+                    document.getElementById(id).value = state[id];
+                }
+            });
+            if (document.getElementById('appearanceSelect').value === '其他') {
+                document.getElementById('appearanceOther').classList.remove('hidden');
+            }
+
+            if (Array.isArray(state.analysisRows) && state.analysisRows.length > 0) {
+                while (document.querySelectorAll('.analysis-item').length < state.analysisRows.length) {
+                    addAnalysisRow(false);
+                }
+                const items = document.querySelectorAll('.analysis-item');
+                state.analysisRows.forEach((row, idx) => {
+                    if (items[idx]) {
+                        items[idx].querySelector('.item-name').value = row.name || '';
+                        items[idx].querySelector('.item-vol').value = row.vol || '';
+                        items[idx].querySelector('.item-qty').value = row.qty || '';
+                        if (row.preserve !== undefined) items[idx].querySelector('.item-preserve').value = row.preserve;
+                    }
+                });
+            }
+
+            if (Array.isArray(state.measureFixed)) {
+                const fixedInputs = document.querySelectorAll('.measure-val');
+                state.measureFixed.forEach((val, idx) => {
+                    if (fixedInputs[idx] !== undefined) fixedInputs[idx].value = val;
+                });
+            }
+
+            if (Array.isArray(state.measureCustom)) {
+                state.measureCustom.forEach(item => {
+                    addMeasurementRow(false);
+                    const names = document.querySelectorAll('.measure-custom-name');
+                    const vals = document.querySelectorAll('.measure-custom-val');
+                    const lastIdx = names.length - 1;
+                    if (names[lastIdx]) names[lastIdx].value = item.name || '';
+                    if (vals[lastIdx]) vals[lastIdx].value = item.val || '';
+                });
+            }
+
+            return true;
+        } catch (e) {}
+        return false;
+    }
+
     window.onload = function() {
-        const now = new Date();
-        const dateString = now.toISOString().split('T')[0];
-        const timeString = now.toTimeString().split(' ')[0].substring(0,5);
-        document.getElementById('sample_date').value = dateString;
-        document.getElementById('sample_time').value = timeString;
+        const loaded = loadState();
+        if (!loaded) {
+            const now = new Date();
+            const dateString = now.toISOString().split('T')[0];
+            const timeString = now.toTimeString().split(' ')[0].substring(0,5);
+            document.getElementById('sample_date').value = dateString;
+            document.getElementById('sample_time').value = timeString;
+        }
+        const form = document.getElementById('samplingForm');
+        form.addEventListener('input', saveState);
+        form.addEventListener('change', saveState);
     };
 </script>
 

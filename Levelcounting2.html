@@ -119,6 +119,56 @@
 </div>
 
 <script>
+    const STORAGE_KEY = 'antigravity_levelcounting2_v1';
+    const STATIC_FIELD_IDS = ['num_tanks', 'pool_length', 'pool_width', 'pool_depth', 'op_mode', 'qin', 'qout', 'time_h', 'time_m'];
+
+    function saveState() {
+        try {
+            const values = {};
+            STATIC_FIELD_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) values[id] = el.value;
+            });
+            const levels = {};
+            document.querySelectorAll('#levelsContainer input').forEach(input => {
+                if (input.id) levels[input.id] = input.value;
+            });
+            const state = {
+                values,
+                levels,
+                resultBoxHtml: document.getElementById('resultBox').innerHTML
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return false;
+            const state = JSON.parse(raw);
+            if (state.values) {
+                STATIC_FIELD_IDS.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && state.values[id] !== undefined) el.value = state.values[id];
+                });
+            }
+            renderLevelFields();
+            updateInfoBox();
+            if (state.levels) {
+                Object.keys(state.levels).forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = state.levels[id];
+                });
+            }
+            if (state.resultBoxHtml !== undefined) {
+                document.getElementById('resultBox').innerHTML = state.resultBoxHtml;
+            }
+            return true;
+        } catch (e) {}
+        return false;
+    }
+
     const dynInputs = document.querySelectorAll('.dyn-input');
     dynInputs.forEach(input => {
         input.addEventListener('input', () => {
@@ -127,7 +177,14 @@
         });
     });
 
-    window.onload = () => { renderLevelFields(); };
+    window.onload = () => {
+        if (!loadState()) {
+            renderLevelFields();
+        }
+        const form = document.getElementById('formUniversal');
+        form.addEventListener('input', saveState);
+        form.addEventListener('change', saveState);
+    };
 
     function getPoolSpecs() {
         let n = parseInt(document.getElementById('num_tanks').value);
@@ -370,6 +427,7 @@
         }
 
         resultBox.innerHTML = log.join('\n');
+        saveState();
     }
 
     function clearForm() {
@@ -381,6 +439,7 @@
         renderLevelFields(); 
         updateInfoBox();
         document.getElementById('resultBox').innerHTML = '已清除，請重新輸入參數。';
+        saveState();
     }
 </script>
 

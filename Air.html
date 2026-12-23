@@ -157,7 +157,44 @@
 </div>
 
 <script>
-    function toggleMode() {
+    const STORAGE_KEY = 'antigravity_air_calc_v1';
+
+    function saveState() {
+        try {
+            const state = {
+                calcMode: document.getElementById('calcMode').value,
+                flowQ: document.getElementById('flowQ').value,
+                depthH: document.getElementById('depthH').value,
+                ote: document.getElementById('ote').value,
+                bodIn: document.getElementById('bodIn').value,
+                bodOut: document.getElementById('bodOut').value,
+                safetyFactor: document.getElementById('safetyFactor').value,
+                blowerAir: document.getElementById('blowerAir').value,
+                targetBodOut: document.getElementById('targetBodOut').value,
+                processBoxHtml: document.getElementById('process-box').innerHTML
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const state = JSON.parse(raw);
+            ['calcMode', 'flowQ', 'depthH', 'ote', 'bodIn', 'bodOut', 'safetyFactor', 'blowerAir', 'targetBodOut'].forEach(id => {
+                if (state[id] !== undefined) {
+                    document.getElementById(id).value = state[id];
+                }
+            });
+            toggleMode(false);
+            if (state.processBoxHtml !== undefined) {
+                document.getElementById('process-box').innerHTML = state.processBoxHtml;
+            }
+        } catch (e) {}
+    }
+
+    function toggleMode(shouldSave = true) {
         const mode = document.getElementById('calcMode').value;
         if (mode === 'forward') {
             document.getElementById('forward-inputs').style.display = 'block';
@@ -166,6 +203,7 @@
             document.getElementById('forward-inputs').style.display = 'none';
             document.getElementById('reverse-inputs').style.display = 'block';
         }
+        if (shouldSave) saveState();
     }
 
     function calculate() {
@@ -240,12 +278,22 @@
         }
 
         document.getElementById('process-box').innerHTML = processText;
+        saveState();
     }
 
     function clearAll() {
         document.getElementById('calcForm').reset();
+        document.getElementById('calcMode').value = 'forward';
+        toggleMode(false);
         document.getElementById('process-box').innerHTML = "請輸入參數並點擊「執行運算」以顯示結果。";
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
     }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        document.getElementById('calcForm').addEventListener('input', saveState);
+        document.getElementById('calcForm').addEventListener('change', saveState);
+    });
 
     function exportWord() {
         const processContent = document.getElementById('process-box').innerText;

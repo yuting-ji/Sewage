@@ -295,6 +295,38 @@
     </div>
 
     <script>
+        const STORAGE_KEY = 'antigravity_sludgemeasure_v1';
+
+        function saveState() {
+            try {
+                const state = {
+                    stage: document.getElementById('stageSelect').value,
+                    unit: document.getElementById('unitSelect').value,
+                    pool: document.getElementById('poolSelect').value,
+                    entries
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {}
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const state = JSON.parse(raw);
+                if (state.stage) document.getElementById('stageSelect').value = state.stage;
+                handleStageChange();
+                if (state.unit) document.getElementById('unitSelect').value = state.unit;
+                if (state.pool) document.getElementById('poolSelect').value = state.pool;
+                if (Array.isArray(state.entries)) {
+                    entries = state.entries;
+                }
+                renderEntries();
+                return true;
+            } catch (e) {}
+            return false;
+        }
+
         // Data Structure to hold entries
         let entries = [];
         let isDirty = false;
@@ -350,6 +382,7 @@
 
             isDirty = true;
             renderEntries();
+            saveState();
 
             // Smooth scroll to the newly added item
             setTimeout(() => {
@@ -420,6 +453,7 @@
             if (item) {
                 item.values[position] = val;
                 isDirty = true;
+                saveState();
             }
         }
 
@@ -428,6 +462,7 @@
             if (confirm('確定要刪除這筆資料嗎？')) {
                 entries = entries.filter(e => e.id !== id);
                 renderEntries();
+                saveState();
             }
         }
 
@@ -438,6 +473,7 @@
                 entries = [];
                 isDirty = false;
                 renderEntries();
+                saveState();
             }
         }
 
@@ -745,7 +781,12 @@
 
         // Initialize on load
         window.onload = () => {
-            handleStageChange();
+            if (!loadState()) {
+                handleStageChange();
+            }
+            ['stageSelect', 'unitSelect', 'poolSelect'].forEach(id => {
+                document.getElementById(id).addEventListener('change', saveState);
+            });
         };
     </script>
 </body>

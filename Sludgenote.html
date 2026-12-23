@@ -94,6 +94,47 @@
         document.getElementById('phase1-container').innerHTML = buildTableHTML('phase1');
         document.getElementById('phase2-container').innerHTML = buildTableHTML('phase2');
 
+        const STORAGE_KEY = 'antigravity_sludgenote_v1';
+
+        function saveState() {
+            try {
+                const values = {};
+                document.querySelectorAll('#inputForm td input').forEach(input => {
+                    if (input.id) values[input.id] = input.value;
+                });
+                const state = {
+                    recordDate: document.getElementById('recordDate').value,
+                    operator: document.getElementById('operator').value,
+                    values
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {}
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const state = JSON.parse(raw);
+                if (state.recordDate !== undefined) {
+                    document.getElementById('recordDate').value = state.recordDate;
+                }
+                if (state.operator !== undefined) {
+                    document.getElementById('operator').value = state.operator;
+                }
+                if (state.values) {
+                    Object.keys(state.values).forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.value = state.values[id];
+                    });
+                }
+            } catch (e) {}
+        }
+
+        loadState();
+        document.getElementById('inputForm').addEventListener('input', saveState);
+        document.getElementById('inputForm').addEventListener('change', saveState);
+
         function buildUnifiedTableHtml(phaseKey, titleText) {
             const data = config[phaseKey];
             const colCount = data.cols.length + 1; 

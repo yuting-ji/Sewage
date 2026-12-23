@@ -145,6 +145,26 @@
   </div>
 
   <script>
+    const STORAGE_KEY = 'antigravity_sewagemix_v1';
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ streams, nextId }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const state = JSON.parse(raw);
+        if (Array.isArray(state.streams) && state.streams.length >= 2) {
+          streams = state.streams;
+          nextId = typeof state.nextId === 'number' ? state.nextId : (Math.max(...streams.map(s => s.id)) + 1);
+        }
+      } catch (e) {}
+    }
+
     // 狀態管理：儲存每一股水的資料 (預設兩股水)
     let streams = [
       { id: 1, quality: '', volume: '' },
@@ -340,6 +360,7 @@
       } else {
         formulaEl.textContent = '公式：(a水質×a水量 + b水質×b水量) ÷ (a水量 + b水量)';
       }
+      saveState();
     }
 
     // 點擊「+ 新增匯入的水」按鈕
@@ -365,6 +386,7 @@
         { id: 2, quality: '', volume: '' }
       ];
       nextId = 3;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       renderStreams();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
@@ -394,6 +416,7 @@
 
     // 初始化渲染
     window.onload = function () {
+      loadState();
       renderStreams();
     };
   </script>

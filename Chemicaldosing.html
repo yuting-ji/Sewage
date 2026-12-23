@@ -584,10 +584,80 @@
   </div>
 
   <script>
+    const STORAGE_KEY = 'antigravity_chemicaldosing_v1';
+    let currentMainTab = 'dosing';
+    let isRestoringState = false;
+
+    function saveState() {
+      if (isRestoringState) return;
+      try {
+        const ids = [
+          'calc-mode-select', 'input-flow-val', 'select-flow-unit',
+          'select-pac-purity', 'input-pac-custom-purity', 'input-pac-sg', 'select-pac-dilute', 'pac-ratio-part', 'pac-water-part', 'input-pac-dose-val', 'select-pac-dose-unit',
+          'input-poly-powder-val', 'select-poly-powder-unit', 'input-poly-water-val', 'select-poly-water-unit', 'select-poly-purity', 'input-poly-dose-val', 'select-poly-dose-unit',
+          'input-sg', 'type-left', 'type-right', 'unit-left', 'unit-right', 'val-left', 'val-right'
+        ];
+        const values = {};
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) values[id] = el.value;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          currentMainTab,
+          lastActiveSide,
+          values
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const state = JSON.parse(raw);
+        isRestoringState = true;
+
+        const v = state.values || {};
+        if (v['type-left']) typeLeftEl.value = v['type-left'];
+        if (v['type-right']) typeRightEl.value = v['type-right'];
+        populateUnitSelect(unitLeftEl, typeLeftEl.value, v['unit-left']);
+        populateUnitSelect(unitRightEl, typeRightEl.value, v['unit-right']);
+
+        Object.keys(v).forEach(id => {
+          if (id === 'type-left' || id === 'type-right' || id === 'unit-left' || id === 'unit-right') return;
+          const el = document.getElementById(id);
+          if (el && v[id] !== undefined) el.value = v[id];
+        });
+
+        if (document.getElementById('select-pac-purity').value === 'custom') {
+          document.getElementById('input-pac-custom-purity').classList.remove('hidden');
+        }
+        if (document.getElementById('select-pac-dilute').value === 'diluted') {
+          document.getElementById('panel-pac-dilution').classList.remove('hidden');
+        }
+        if (document.getElementById('calc-mode-select').value === 'reverse') {
+          toggleCalcMode();
+        }
+        if (state.lastActiveSide) {
+          lastActiveSide = state.lastActiveSide;
+        }
+        if (state.currentMainTab === 'converter') {
+          switchMainTab('converter');
+        }
+
+        isRestoringState = false;
+        return true;
+      } catch (e) {
+        isRestoringState = false;
+      }
+      return false;
+    }
+
     /* =========================================================================
        1. 模組切換 (分頁控制)
        ========================================================================= */
     function switchMainTab(tab) {
+      currentMainTab = tab;
       const tabDosing = document.getElementById('tab-dosing');
       const tabConverter = document.getElementById('tab-converter');
       const btnDosing = document.getElementById('nav-tab-dosing');
@@ -603,8 +673,9 @@
         tabConverter.classList.remove('hidden');
         btnConverter.className = "pb-2.5 px-3 border-b-2 border-blue-400 text-white font-bold flex items-center gap-2 transition";
         btnDosing.className = "pb-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 font-medium flex items-center gap-2 transition";
-        calculateConverter('left');
+        calculateConverter(lastActiveSide);
       }
+      saveState();
     }
 
     /* =========================================================================
@@ -900,6 +971,7 @@
           poly: { powderKgDay: polyPowderKgDay, dilutedLDay: polyDilutedLDay, pumpLh: polyPumpLh, pumpMlMin: polyPumpMlMin, dosePerM3: 0.0005 }
         });
       }
+      saveState();
     }
 
     /**
@@ -1095,6 +1167,7 @@
       if (valStr === '' || isNaN(Number(valStr))) {
         targetValInput.value = '';
         formulaDetailEl.textContent = '請輸入數值開始換算。';
+        saveState();
         return;
       }
 
@@ -1129,6 +1202,7 @@
       } else {
         formulaDetailEl.innerHTML = `<strong>${inputVal}</strong> ${sourceUnit.name} = <strong class="text-blue-700">${formatNum(finalVal)}</strong> ${targetUnit.name} <span class="text-slate-500"> (依據比重 SG = <strong>${sg}</strong> 計算)</span>`;
       }
+      saveState();
     }
 
     function setPresetSG(sgValue, label) {
@@ -1169,17 +1243,20 @@
       valLeftEl.value = '';
       valRightEl.value = '';
       formulaDetailEl.textContent = '請輸入數值開始換算。';
+      saveState();
     });
 
     // 頁面初始化
     window.addEventListener('DOMContentLoaded', () => {
-      // 初始化單位換算器選單
-      typeLeftEl.value = 'weight';
-      typeRightEl.value = 'volume';
-      populateUnitSelect(unitLeftEl, 'weight', 'kg');
-      populateUnitSelect(unitRightEl, 'volume', 'ml');
-      valLeftEl.value = '1';
-      calculateConverter('left');
+      if (!loadState()) {
+        // 初始化單位換算器選單
+        typeLeftEl.value = 'weight';
+        typeRightEl.value = 'volume';
+        populateUnitSelect(unitLeftEl, 'weight', 'kg');
+        populateUnitSelect(unitRightEl, 'volume', 'ml');
+        valLeftEl.value = '1';
+      }
+      calculateConverter(lastActiveSide);
 
       // 初始化廢水加藥計算
       runDosingCalculation();

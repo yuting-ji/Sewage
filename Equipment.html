@@ -203,12 +203,62 @@
         "回收水系統", "放流池"
     ];
 
+    const STORAGE_KEY = 'antigravity_equipment_v1';
+
+    function saveState() {
+        try {
+            const rows = [];
+            document.querySelectorAll('#tableBody tr').forEach(tr => {
+                const selects = tr.querySelectorAll('select');
+                const inputs = tr.querySelectorAll('input');
+                rows.push({
+                    loc: selects[0] ? selects[0].value : '一期',
+                    unit: selects[1] ? selects[1].value : unitOptions[0],
+                    equip: inputs[0] ? inputs[0].value : '',
+                    num: inputs[1] ? inputs[1].value : '',
+                    desc: inputs[2] ? inputs[2].value : ''
+                });
+            });
+            const state = {
+                recordDate: document.getElementById('recordDate').value,
+                personnel: document.getElementById('personnel').value,
+                rows
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return false;
+            const state = JSON.parse(raw);
+            if (state.recordDate !== undefined) {
+                document.getElementById('recordDate').value = state.recordDate;
+            } else {
+                document.getElementById('recordDate').valueAsDate = new Date();
+            }
+            if (state.personnel !== undefined) {
+                document.getElementById('personnel').value = state.personnel;
+            }
+            if (Array.isArray(state.rows) && state.rows.length > 0) {
+                state.rows.forEach(r => addRow(r, false));
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
     window.onload = function() {
-        document.getElementById('recordDate').valueAsDate = new Date();
-        addRow(); 
+        if (!loadState()) {
+            document.getElementById('recordDate').valueAsDate = new Date();
+            addRow(null, false);
+        }
+        document.getElementById('exportContent').addEventListener('input', saveState);
+        document.getElementById('exportContent').addEventListener('change', saveState);
     };
 
-    function addRow() {
+    function addRow(initialData = null, shouldSave = true) {
         const tbody = document.getElementById('tableBody');
         const tr = document.createElement('tr');
 
@@ -242,12 +292,24 @@
         tdAction.innerHTML = '<button class="delete-btn" onclick="removeRow(this)">刪除</button>';
         tr.appendChild(tdAction);
 
+        if (initialData) {
+            const selects = tr.querySelectorAll('select');
+            const inputs = tr.querySelectorAll('input');
+            if (initialData.loc !== undefined && selects[0]) selects[0].value = initialData.loc;
+            if (initialData.unit !== undefined && selects[1]) selects[1].value = initialData.unit;
+            if (initialData.equip !== undefined && inputs[0]) inputs[0].value = initialData.equip;
+            if (initialData.num !== undefined && inputs[1]) inputs[1].value = initialData.num;
+            if (initialData.desc !== undefined && inputs[2]) inputs[2].value = initialData.desc;
+        }
+
         tbody.appendChild(tr);
+        if (shouldSave) saveState();
     }
 
     function removeRow(btn) {
         const row = btn.parentNode.parentNode;
         row.parentNode.removeChild(row);
+        saveState();
     }
 
     // 切換預覽模式 (供手機截圖使用)
